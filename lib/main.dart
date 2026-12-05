@@ -99,6 +99,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final prefs = await SharedPreferences.getInstance();
     final data = prefs.getString('members') ?? '[]';
     final list = jsonDecode(data) as List;
+
     setState(() {
       members = list.map((e) => Member.fromJson(e)).toList();
       loading = false;
@@ -116,6 +117,7 @@ class _AdminScreenState extends State<AdminScreen> {
 
   void login() {
     final pin = TextEditingController();
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -124,7 +126,9 @@ class _AdminScreenState extends State<AdminScreen> {
           controller: pin,
           obscureText: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Enter Admin PIN'),
+          decoration: const InputDecoration(
+            labelText: 'Enter Admin PIN',
+          ),
         ),
         actions: [
           TextButton(
@@ -153,36 +157,52 @@ class _AdminScreenState extends State<AdminScreen> {
     final old = index == null ? null : members[index];
     final name = TextEditingController(text: old?.name ?? '');
     final phone = TextEditingController(text: old?.phone ?? '');
+
     String plan = old?.plan ?? 'Monthly';
-    DateTime start = old == null ? DateTime.now() : DateTime.parse(old.start);
+    DateTime start = old == null
+        ? DateTime.now()
+        : DateTime.parse(old.start);
     bool paid = old?.paid ?? false;
 
     await showDialog(
       context: context,
-      builder: (context) => StatefulBuilder(
+      builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
-          title: Text(old == null ? 'Add Customer' : 'Edit Customer'),
+          title: Text(
+            old == null ? 'Add Customer' : 'Edit Customer',
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: name,
-                  decoration: const InputDecoration(labelText: 'Customer Name'),
+                  decoration: const InputDecoration(
+                    labelText: 'Customer Name',
+                  ),
                 ),
                 TextField(
                   controller: phone,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                  decoration: const InputDecoration(
+                    labelText: 'Phone Number',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: plan,
-                  decoration: const InputDecoration(labelText: 'Membership Plan'),
+                  decoration: const InputDecoration(
+                    labelText: 'Membership Plan',
+                  ),
                   items: plans.keys.map((p) {
-                    return DropdownMenuItem(value: p, child: Text('$p - ₹${plans[p]}'));
+                    return DropdownMenuItem(
+                      value: p,
+                      child: Text('$p - ₹${plans[p]}'),
+                    );
                   }).toList(),
-                  onChanged: (v) => refresh(() => plan = v!),
+                  onChanged: (v) {
+                    if (v != null) refresh(() => plan = v);
+                  },
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(
@@ -193,9 +213,13 @@ class _AdminScreenState extends State<AdminScreen> {
                       firstDate: DateTime(2020),
                       lastDate: DateTime(2100),
                     );
-                    if (picked != null) refresh(() => start = picked);
+                    if (picked != null) {
+                      refresh(() => start = picked);
+                    }
                   },
-                  child: Text('Start Date: ${start.day}/${start.month}/${start.year}'),
+                  child: Text(
+                    'Start Date: ${start.day}/${start.month}/${start.year}',
+                  ),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -208,14 +232,16 @@ class _AdminScreenState extends State<AdminScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
               onPressed: () async {
-                if (name.text.trim().isEmpty || phone.text.trim().isEmpty) {
+                if (name.text.trim().isEmpty ||
+                    phone.text.trim().isEmpty) {
                   return;
                 }
+
                 final member = Member(
                   name: name.text.trim(),
                   phone: phone.text.trim(),
@@ -223,13 +249,18 @@ class _AdminScreenState extends State<AdminScreen> {
                   start: start.toIso8601String(),
                   paid: paid,
                 );
+
                 if (index == null) {
                   members.add(member);
                 } else {
                   members[index] = member;
                 }
+
                 await saveMembers();
-                if (context.mounted) Navigator.pop(context);
+
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext);
+                }
               },
               child: const Text('Save'),
             ),
@@ -246,15 +277,25 @@ class _AdminScreenState extends State<AdminScreen> {
         '${m.expiry.day}/${m.expiry.month}/${m.expiry.year}. '
         'Please contact the gym for renewal.';
 
-    final number = m.phone.replaceAll(RegExp(r'[^0-9]'), '');
+    String number = m.phone.replaceAll(RegExp(r'[^0-9]'), '');
+
+    if (number.length == 10) {
+      number = '91$number';
+    }
+
     final uri = Uri.parse(
       'https://wa.me/$number?text=${Uri.encodeComponent(message)}',
     );
 
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+    if (!await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    )) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open WhatsApp')),
+          const SnackBar(
+            content: Text('Could not open WhatsApp'),
+          ),
         );
       }
     }
@@ -263,19 +304,24 @@ class _AdminScreenState extends State<AdminScreen> {
   void deleteMember(int index) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Delete Customer?'),
-        content: const Text('Are you sure you want to delete this customer?'),
+        content: const Text(
+          'Are you sure you want to delete this customer?',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () async {
               members.removeAt(index);
               await saveMembers();
-              if (context.mounted) Navigator.pop(context);
+
+              if (dialogContext.mounted) {
+                Navigator.pop(dialogContext);
+              }
             },
             child: const Text('Delete'),
           ),
@@ -287,7 +333,9 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
 
     if (!loggedIn) {
@@ -296,11 +344,18 @@ class _AdminScreenState extends State<AdminScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.fitness_center, size: 65, color: Colors.green),
+              const Icon(
+                Icons.fitness_center,
+                size: 65,
+                color: Colors.green,
+              ),
               const SizedBox(height: 15),
               const Text(
                 'CROSSFIT GYM PEDANA',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 20),
               ElevatedButton(
@@ -313,7 +368,8 @@ class _AdminScreenState extends State<AdminScreen> {
       );
     }
 
-    final active = members.where((m) => m.remaining >= 0).length;
+    final active =
+        members.where((m) => m.remaining >= 0).length;
     final expired = members.length - active;
 
     return Scaffold(
@@ -336,32 +392,60 @@ class _AdminScreenState extends State<AdminScreen> {
         children: [
           Row(
             children: [
-              Expanded(child: statCard('Customers', '${members.length}', Colors.blue)),
+              Expanded(
+                child: statCard(
+                  'Customers',
+                  '${members.length}',
+                  Colors.blue,
+                ),
+              ),
               const SizedBox(width: 8),
-              Expanded(child: statCard('Active', '$active', Colors.green)),
+              Expanded(
+                child: statCard(
+                  'Active',
+                  '$active',
+                  Colors.green,
+                ),
+              ),
               const SizedBox(width: 8),
-              Expanded(child: statCard('Expired', '$expired', Colors.red)),
+              Expanded(
+                child: statCard(
+                  'Expired',
+                  '$expired',
+                  Colors.red,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 20),
           const Text(
             'MEMBERSHIP PLANS',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-          ...plans.entries.map((p) => ListTile(
-            leading: const Icon(Icons.card_membership),
-            title: Text(p.key),
-            trailing: Text('₹${p.value}'),
-          )),
+          ...plans.entries.map(
+            (p) => ListTile(
+              leading: const Icon(Icons.card_membership),
+              title: Text(p.key),
+              trailing: Text('₹${p.value}'),
+            ),
+          ),
           const Divider(),
           const Text(
             'CUSTOMER DETAILS',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           if (members.isEmpty)
             const Padding(
               padding: EdgeInsets.all(25),
-              child: Text('No customers added yet. Tap Add Customer.'),
+              child: Text(
+                'No customers added yet. Tap Add Customer.',
+              ),
             ),
           ...members.asMap().entries.map((entry) {
             final i = entry.key;
@@ -374,22 +458,29 @@ class _AdminScreenState extends State<AdminScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(m.name, style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold,
-                    )),
+                    Text(
+                      m.name,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     Text('Phone: ${m.phone}'),
                     Text('Plan: ${m.plan} - ₹${plans[m.plan]}'),
-                    Text('Expiry: ${m.expiry.day}/${m.expiry.month}/${m.expiry.year}'),
+                    Text(
+                      'Expiry: ${m.expiry.day}/${m.expiry.month}/${m.expiry.year}',
+                    ),
                     Text(
                       expiredNow
                           ? 'Grace period ended / Expired'
-                          : 'Active - $ {m.remaining} days remaining'.replaceAll('$ ', ''),
+                          : 'Active - ${m.remaining} days remaining',
                       style: TextStyle(
                         color: expiredNow ? Colors.red : Colors.green,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    Text(m.paid ? 'Fee: PAID' : 'Fee: NOT PAID',
+                    Text(
+                      m.paid ? 'Fee: PAID' : 'Fee: NOT PAID',
                       style: TextStyle(
                         color: m.paid ? Colors.green : Colors.red,
                       ),
@@ -404,7 +495,10 @@ class _AdminScreenState extends State<AdminScreen> {
                         IconButton(
                           tooltip: 'Delete',
                           onPressed: () => deleteMember(i),
-                          icon: const Icon(Icons.delete, color: Colors.red),
+                          icon: const Icon(
+                            Icons.delete,
+                            color: Colors.red,
+                          ),
                         ),
                         TextButton.icon(
                           onPressed: () => sendWhatsApp(m),
@@ -430,9 +524,14 @@ class _AdminScreenState extends State<AdminScreen> {
         padding: const EdgeInsets.all(12),
         child: Column(
           children: [
-            Text(value, style: TextStyle(
-              fontSize: 23, fontWeight: FontWeight.bold, color: color,
-            )),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
             Text(title),
           ],
         ),
