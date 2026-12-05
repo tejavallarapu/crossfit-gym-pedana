@@ -1,5 +1,6 @@
+
 name: crossfit_gym_pedana
-description: CrossFit Gym Pedana Android app starter
+description: CrossFit Gym Pedana App
 publish_to: "none"
 version: 1.0.0+1
 
@@ -9,6 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  shared_preferences: ^2.5.3
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:
@@ -17,3 +20,4 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  
