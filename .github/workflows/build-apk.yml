@@ -4,20 +4,23 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: subosito/flutter-action@v2
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - - name: Generate Android files
-  run: flutter create . --platforms=android --org com.tevja
+      - name: Generate Android files
+        run: flutter create . --platforms=android
 
       - name: Get packages
         run: flutter pub get
