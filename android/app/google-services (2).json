@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "942162178601",
+    "project_id": "crossfit-gym-pedana",
+    "storage_bucket": "crossfit-gym-pedana.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:942162178601:android:16d0cc38397ebe2ce0a238",
+        "android_client_info": {
+          "package_name": "com.crossfitgym.pedana"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "942162178601-75trl8naej6glipv1bdt8r74e28cs9ut.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBiF0yjoqFE7-GKpuVT4pV_z6_9LmWYTIY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "942162178601-75trl8naej6glipv1bdt8r74e28cs9ut.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
