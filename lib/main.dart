@@ -1,538 +1,252 @@
 
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const GymApp());
+
+  await Firebase.initializeApp();
+
+  runApp(const CrossFitGymApp());
 }
 
-const plans = {
-  'Monthly': 1200,
-  '3 Months': 3000,
-  '6 Months': 5500,
-  '1 Year': 9000,
-};
-
-const durations = {
-  'Monthly': 30,
-  '3 Months': 90,
-  '6 Months': 180,
-  '1 Year': 365,
-};
-
-class Member {
-  String name, phone, plan, start;
-  bool paid;
-
-  Member({
-    required this.name,
-    required this.phone,
-    required this.plan,
-    required this.start,
-    this.paid = false,
-  });
-
-  Map<String, dynamic> toJson() => {
-    'name': name,
-    'phone': phone,
-    'plan': plan,
-    'start': start,
-    'paid': paid,
-  };
-
-  factory Member.fromJson(Map<String, dynamic> j) => Member(
-    name: j['name'],
-    phone: j['phone'],
-    plan: j['plan'],
-    start: j['start'],
-    paid: j['paid'] ?? false,
-  );
-
-  DateTime get expiry =>
-      DateTime.parse(start).add(Duration(days: durations[plan]!));
-
-  int get remaining => expiry
-      .add(const Duration(days: 3))
-      .difference(DateTime.now())
-      .inDays;
-}
-
-class GymApp extends StatelessWidget {
-  const GymApp({super.key});
+class CrossFitGymApp extends StatelessWidget {
+  const CrossFitGymApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'CrossFit Gym Pedana',
+      title: 'Cross Fit Gym Pedana',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF101114),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFE53935),
+          brightness: Brightness.dark,
+        ),
         useMaterial3: true,
       ),
-      home: const AdminScreen(),
+      home: const AdminLogin(),
     );
   }
 }
 
-class AdminScreen extends StatefulWidget {
-  const AdminScreen({super.key});
+class AdminLogin extends StatefulWidget {
+  const AdminLogin({super.key});
 
   @override
-  State<AdminScreen> createState() => _AdminScreenState();
+  State<AdminLogin> createState() => _AdminLoginState();
 }
 
-class _AdminScreenState extends State<AdminScreen> {
-  List<Member> members = [];
-  bool loading = true;
-  bool loggedIn = false;
+class _AdminLoginState extends State<AdminLogin> {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  bool loading = false;
+  String error = '';
 
-  @override
-  void initState() {
-    super.initState();
-    loadMembers();
-  }
-
-  Future<void> loadMembers() async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString('members') ?? '[]';
-    final list = jsonDecode(data) as List;
-
+  Future<void> login() async {
     setState(() {
-      members = list.map((e) => Member.fromJson(e)).toList();
-      loading = false;
+      loading = true;
+      error = '';
     });
-  }
 
-  Future<void> saveMembers() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      'members',
-      jsonEncode(members.map((e) => e.toJson()).toList()),
-    );
-    setState(() {});
-  }
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email.text.trim(),
+        password: password.text,
+      );
 
-  void login() {
-    final pin = TextEditingController();
+      if (!mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Admin Login'),
-        content: TextField(
-          controller: pin,
-          obscureText: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Enter Admin PIN',
-          ),
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const AdminDashboard(),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (pin.text == '1234') {
-                setState(() => loggedIn = true);
-                Navigator.pop(context);
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Wrong PIN')),
-                );
-              }
-            },
-            child: const Text('Login'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> editMember([int? index]) async {
-    final old = index == null ? null : members[index];
-    final name = TextEditingController(text: old?.name ?? '');
-    final phone = TextEditingController(text: old?.phone ?? '');
-
-    String plan = old?.plan ?? 'Monthly';
-    DateTime start = old == null
-        ? DateTime.now()
-        : DateTime.parse(old.start);
-    bool paid = old?.paid ?? false;
-
-    await showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, refresh) => AlertDialog(
-          title: Text(
-            old == null ? 'Add Customer' : 'Edit Customer',
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: name,
-                  decoration: const InputDecoration(
-                    labelText: 'Customer Name',
-                  ),
-                ),
-                TextField(
-                  controller: phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Phone Number',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  value: plan,
-                  decoration: const InputDecoration(
-                    labelText: 'Membership Plan',
-                  ),
-                  items: plans.keys.map((p) {
-                    return DropdownMenuItem(
-                      value: p,
-                      child: Text('$p - ₹${plans[p]}'),
-                    );
-                  }).toList(),
-                  onChanged: (v) {
-                    if (v != null) refresh(() => plan = v);
-                  },
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: start,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2100),
-                    );
-                    if (picked != null) {
-                      refresh(() => start = picked);
-                    }
-                  },
-                  child: Text(
-                    'Start Date: ${start.day}/${start.month}/${start.year}',
-                  ),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Fee Paid'),
-                  value: paid,
-                  onChanged: (v) => refresh(() => paid = v),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (name.text.trim().isEmpty ||
-                    phone.text.trim().isEmpty) {
-                  return;
-                }
-
-                final member = Member(
-                  name: name.text.trim(),
-                  phone: phone.text.trim(),
-                  plan: plan,
-                  start: start.toIso8601String(),
-                  paid: paid,
-                );
-
-                if (index == null) {
-                  members.add(member);
-                } else {
-                  members[index] = member;
-                }
-
-                await saveMembers();
-
-                if (dialogContext.mounted) {
-                  Navigator.pop(dialogContext);
-                }
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> sendWhatsApp(Member m) async {
-    final message =
-        'Hello ${m.name}, this is CrossFit Gym Pedana. '
-        'Your ${m.plan} membership expires on '
-        '${m.expiry.day}/${m.expiry.month}/${m.expiry.year}. '
-        'Please contact the gym for renewal.';
-
-    String number = m.phone.replaceAll(RegExp(r'[^0-9]'), '');
-
-    if (number.length == 10) {
-      number = '91$number';
-    }
-
-    final uri = Uri.parse(
-      'https://wa.me/$number?text=${Uri.encodeComponent(message)}',
-    );
-
-    if (!await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-    )) {
+      );
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        error = e.message ?? 'Login failed';
+      });
+    } catch (_) {
+      setState(() {
+        error = 'Something went wrong. Please try again.';
+      });
+    } finally {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not open WhatsApp'),
-          ),
-        );
+        setState(() => loading = false);
       }
     }
   }
 
-  void deleteMember(int index) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete Customer?'),
-        content: const Text(
-          'Are you sure you want to delete this customer?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              members.removeAt(index);
-              await saveMembers();
-
-              if (dialogContext.mounted) {
-                Navigator.pop(dialogContext);
-              }
-            },
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    if (!loggedIn) {
-      return Scaffold(
-        body: Center(
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(25),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
                 Icons.fitness_center,
-                size: 65,
-                color: Colors.green,
+                size: 75,
+                color: Colors.red,
               ),
-              const SizedBox(height: 15),
+              const SizedBox(height: 18),
               const Text(
-                'CROSSFIT GYM PEDANA',
+                'CROSS FIT GYM',
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: 29,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: login,
-                child: const Text('ADMIN LOGIN'),
+              const Text(
+                'PEDANA • MANAGEMENT PRO',
+                style: TextStyle(color: Colors.grey),
+              ),
+              const SizedBox(height: 40),
+              TextField(
+                controller: email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Admin Email',
+                  prefixIcon: Icon(Icons.person),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 18),
+              TextField(
+                controller: password,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: Icon(Icons.lock),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 18),
+              if (error.isNotEmpty)
+                Text(error, style: const TextStyle(color: Colors.red)),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: loading ? null : login,
+                  child: loading
+                      ? const CircularProgressIndicator()
+                      : const Text('ADMIN LOGIN'),
+                ),
               ),
             ],
           ),
         ),
-      );
-    }
-
-    final active =
-        members.where((m) => m.remaining >= 0).length;
-    final expired = members.length - active;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('CrossFit Gym Pedana Admin'),
-        actions: [
-          IconButton(
-            onPressed: () => setState(() => loggedIn = false),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => editMember(),
-        icon: const Icon(Icons.person_add),
-        label: const Text('Add Customer'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(14),
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: statCard(
-                  'Customers',
-                  '${members.length}',
-                  Colors.blue,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: statCard(
-                  'Active',
-                  '$active',
-                  Colors.green,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: statCard(
-                  'Expired',
-                  '$expired',
-                  Colors.red,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            'MEMBERSHIP PLANS',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          ...plans.entries.map(
-            (p) => ListTile(
-              leading: const Icon(Icons.card_membership),
-              title: Text(p.key),
-              trailing: Text('₹${p.value}'),
-            ),
-          ),
-          const Divider(),
-          const Text(
-            'CUSTOMER DETAILS',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          if (members.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(25),
-              child: Text(
-                'No customers added yet. Tap Add Customer.',
-              ),
-            ),
-          ...members.asMap().entries.map((entry) {
-            final i = entry.key;
-            final m = entry.value;
-            final expiredNow = m.remaining < 0;
-
-            return Card(
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      m.name,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text('Phone: ${m.phone}'),
-                    Text('Plan: ${m.plan} - ₹${plans[m.plan]}'),
-                    Text(
-                      'Expiry: ${m.expiry.day}/${m.expiry.month}/${m.expiry.year}',
-                    ),
-                    Text(
-                      expiredNow
-                          ? 'Grace period ended / Expired'
-                          : 'Active - ${m.remaining} days remaining',
-                      style: TextStyle(
-                        color: expiredNow ? Colors.red : Colors.green,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      m.paid ? 'Fee: PAID' : 'Fee: NOT PAID',
-                      style: TextStyle(
-                        color: m.paid ? Colors.green : Colors.red,
-                      ),
-                    ),
-                    Wrap(
-                      children: [
-                        IconButton(
-                          tooltip: 'Edit',
-                          onPressed: () => editMember(i),
-                          icon: const Icon(Icons.edit),
-                        ),
-                        IconButton(
-                          tooltip: 'Delete',
-                          onPressed: () => deleteMember(i),
-                          icon: const Icon(
-                            Icons.delete,
-                            color: Colors.red,
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: () => sendWhatsApp(m),
-                          icon: const Icon(Icons.message),
-                          label: const Text('WhatsApp'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }),
-          const SizedBox(height: 80),
-        ],
       ),
     );
   }
+}
 
-  Widget statCard(String title, String value, Color color) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+class AdminDashboard extends StatelessWidget {
+  const AdminDashboard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final modules = [
+      ('Members', Icons.people),
+      ('Memberships', Icons.card_membership),
+      ('Payments', Icons.payments),
+      ('Attendance', Icons.fact_check),
+      ('Diet Plans', Icons.restaurant),
+      ('Workout Plans', Icons.fitness_center),
+      ('Trainers', Icons.sports),
+      ('WhatsApp', Icons.message),
+      ('Reports', Icons.analytics),
+      ('Settings', Icons.settings),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('CROSS FIT GYM'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () async {
+              await FirebaseAuth.instance.signOut();
+
+              if (!context.mounted) return;
+
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const AdminLogin(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              value,
+            const Text(
+              'Admin Dashboard',
               style: TextStyle(
-                fontSize: 23,
+                fontSize: 25,
                 fontWeight: FontWeight.bold,
-                color: color,
               ),
             ),
-            Text(title),
+            const SizedBox(height: 8),
+            const Text(
+              'Welcome to Cross Fit Gym Pedana',
+              style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 20),
+            Expanded(
+              child: GridView.builder(
+                itemCount: modules.length,
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1.3,
+                ),
+                itemBuilder: (context, index) {
+                  final item = modules[index];
+
+                  return Card(
+                    color: const Color(0xFF202126),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          item.$2,
+                          size: 34,
+                          color: Colors.redAccent,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          item.$1,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
           ],
         ),
       ),
